@@ -1,0 +1,823 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>AgniSena — Forest Fire Detection</title>
+
+<!-- Tailwind CDN -->
+<script src="https://cdn.tailwindcss.com"></script>
+
+<!-- GSAP + ScrollTrigger -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/gsap.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/ScrollTrigger.min.js"></script>
+
+<!-- Google Fonts -->
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Oxanium:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@300;400;500&display=swap" rel="stylesheet" />
+
+<style>
+  :root {
+    --fire-red: #FF2400;
+    --fire-orange: #FF6B00;
+    --fire-amber: #FFA500;
+    --fire-yellow: #FFD700;
+    --dark-base: #050507;
+    --dark-card: #0d0d14;
+    --dark-border: #1e1e30;
+    --text-muted: #6b6b80;
+    --text-body: #b0b0c0;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  html { scroll-behavior: smooth; }
+
+  body {
+    background: var(--dark-base);
+    color: #e0e0ee;
+    font-family: 'Oxanium', sans-serif;
+    overflow-x: hidden;
+  }
+
+  /* ── SCROLLBAR ── */
+  ::-webkit-scrollbar { width: 4px; }
+  ::-webkit-scrollbar-track { background: var(--dark-base); }
+  ::-webkit-scrollbar-thumb { background: var(--fire-orange); border-radius: 2px; }
+
+  /* ── TYPOGRAPHY ── */
+  .font-display { font-family: 'Bebas Neue', sans-serif; }
+  .font-mono { font-family: 'JetBrains Mono', monospace; }
+
+  /* ── FIRE GRADIENT TEXT ── */
+  .fire-text {
+    background: linear-gradient(135deg, var(--fire-amber) 0%, var(--fire-orange) 50%, var(--fire-red) 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+
+  /* ── CANVAS FIRE ── */
+  #fire-canvas {
+    position: absolute;
+    bottom: 0; left: 0;
+    width: 100%; height: 50%;
+    opacity: 0.15;
+    pointer-events: none;
+  }
+
+  /* ── NAV ── */
+  nav {
+    position: fixed; top: 0; left: 0; right: 0;
+    z-index: 100;
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    background: rgba(5,5,7,0.85);
+    border-bottom: 1px solid rgba(255,107,0,0.12);
+  }
+
+  /* ── HERO ── */
+  .hero-bg {
+    background:
+      radial-gradient(ellipse 80% 60% at 50% 110%, rgba(255,60,0,0.22) 0%, transparent 70%),
+      radial-gradient(ellipse 50% 40% at 20% 80%, rgba(255,100,0,0.08) 0%, transparent 60%),
+      var(--dark-base);
+  }
+
+  /* ── GLOW RING ── */
+  .glow-ring {
+    box-shadow: 0 0 0 1px rgba(255,107,0,0.3), 0 0 40px rgba(255,107,0,0.1), inset 0 0 40px rgba(255,107,0,0.04);
+  }
+
+  /* ── STAT CARD ── */
+  .stat-card {
+    background: linear-gradient(135deg, rgba(255,107,0,0.06) 0%, rgba(255,36,0,0.04) 100%);
+    border: 1px solid rgba(255,107,0,0.18);
+    backdrop-filter: blur(8px);
+  }
+  .stat-card:hover {
+    border-color: rgba(255,107,0,0.45);
+    box-shadow: 0 0 30px rgba(255,107,0,0.12);
+    transform: translateY(-3px);
+    transition: all 0.3s ease;
+  }
+
+  /* ── GLASS CARD ── */
+  .glass-card {
+    background: rgba(13,13,20,0.7);
+    border: 1px solid var(--dark-border);
+    backdrop-filter: blur(12px);
+    transition: border-color 0.3s, box-shadow 0.3s, transform 0.3s;
+  }
+  .glass-card:hover {
+    border-color: rgba(255,107,0,0.3);
+    box-shadow: 0 0 40px rgba(255,107,0,0.07);
+    transform: translateY(-4px);
+  }
+
+  /* ── TECH PILL ── */
+  .tech-pill {
+    background: rgba(255,107,0,0.1);
+    border: 1px solid rgba(255,107,0,0.25);
+    color: var(--fire-amber);
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.72rem;
+    letter-spacing: 0.04em;
+  }
+
+  /* ── STEP CONNECTOR ── */
+  .step-line {
+    background: linear-gradient(90deg, transparent, rgba(255,107,0,0.4), transparent);
+  }
+
+  /* ── PRICE BAR ── */
+  .price-bar-fill {
+    background: linear-gradient(90deg, var(--fire-red), var(--fire-orange));
+    transition: width 1.2s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  /* ── CTA BUTTON ── */
+  .btn-fire {
+    background: linear-gradient(135deg, var(--fire-orange), var(--fire-red));
+    border: 1px solid rgba(255,107,0,0.6);
+    box-shadow: 0 0 30px rgba(255,107,0,0.25), inset 0 1px 0 rgba(255,255,255,0.1);
+    transition: all 0.3s ease;
+  }
+  .btn-fire:hover {
+    box-shadow: 0 0 50px rgba(255,107,0,0.45), inset 0 1px 0 rgba(255,255,255,0.15);
+    transform: translateY(-2px) scale(1.02);
+  }
+
+  .btn-outline {
+    border: 1px solid rgba(255,107,0,0.4);
+    color: var(--fire-amber);
+    transition: all 0.3s ease;
+    background: transparent;
+  }
+  .btn-outline:hover {
+    background: rgba(255,107,0,0.1);
+    border-color: rgba(255,107,0,0.7);
+    box-shadow: 0 0 20px rgba(255,107,0,0.15);
+  }
+
+  /* ── NOISE OVERLAY ── */
+  body::before {
+    content: '';
+    position: fixed; inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.035'/%3E%3C/svg%3E");
+    pointer-events: none;
+    z-index: 0;
+    opacity: 0.4;
+  }
+
+  /* ── SECTION ── */
+  section { position: relative; z-index: 1; }
+
+  /* ── ORANGE DIVIDER ── */
+  .divider {
+    height: 1px;
+    background: linear-gradient(90deg, transparent, rgba(255,107,0,0.35), transparent);
+  }
+
+  /* ── FLOATING BADGE ── */
+  .badge {
+    background: rgba(255,107,0,0.12);
+    border: 1px solid rgba(255,107,0,0.3);
+    color: var(--fire-orange);
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.7rem;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+  }
+
+  /* ── FLOW STEP ── */
+  .flow-step {
+    background: rgba(13,13,20,0.9);
+    border: 1px solid rgba(255,107,0,0.2);
+    position: relative;
+  }
+  .flow-step::before {
+    content: '';
+    position: absolute; left: 0; top: 0; bottom: 0;
+    width: 2px;
+    background: linear-gradient(180deg, var(--fire-orange), var(--fire-red));
+    border-radius: 2px 0 0 2px;
+  }
+
+  /* ── PULSE DOT ── */
+  @keyframes pulse-fire {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(255,107,0,0.6); }
+    50% { box-shadow: 0 0 0 8px rgba(255,107,0,0); }
+  }
+  .pulse-dot {
+    animation: pulse-fire 2s infinite;
+  }
+
+  /* ── HERO GRID PATTERN ── */
+  .grid-bg {
+    background-image:
+      linear-gradient(rgba(255,107,0,0.04) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255,107,0,0.04) 1px, transparent 1px);
+    background-size: 60px 60px;
+  }
+
+  /* ── PHASE TIMELINE ── */
+  .phase-dot {
+    width: 14px; height: 14px;
+    background: var(--fire-orange);
+    border-radius: 50%;
+    box-shadow: 0 0 12px rgba(255,107,0,0.6);
+  }
+  .phase-line {
+    width: 2px;
+    background: linear-gradient(180deg, var(--fire-orange), rgba(255,107,0,0.2));
+    flex: 1;
+    min-height: 40px;
+  }
+
+  /* ── SCROLL INDICATOR ── */
+  @keyframes scroll-bounce {
+    0%,100% { transform: translateY(0); opacity:1; }
+    60% { transform: translateY(8px); opacity:0.4; }
+  }
+  .scroll-indicator { animation: scroll-bounce 1.8s ease-in-out infinite; }
+
+  /* ── REVEAL CLASSES (initial) ── */
+  .reveal { opacity: 0; transform: translateY(30px); }
+  .reveal-left { opacity: 0; transform: translateX(-40px); }
+  .reveal-right { opacity: 0; transform: translateX(40px); }
+  .reveal-scale { opacity: 0; transform: scale(0.88); }
+
+  /* ── COMPARISON TABLE ── */
+  .compare-row:hover { background: rgba(255,107,0,0.04); }
+  .compare-row.highlight { background: rgba(255,107,0,0.08); border-left: 2px solid var(--fire-orange); }
+
+  /* ── ANIMATED BG EMBER ── */
+  @keyframes ember-rise {
+    0% { transform: translateY(0) translateX(0) scale(1); opacity: 0.8; }
+    100% { transform: translateY(-120px) translateX(20px) scale(0.2); opacity: 0; }
+  }
+  .ember {
+    position: absolute;
+    width: 4px; height: 4px;
+    background: var(--fire-amber);
+    border-radius: 50%;
+    animation: ember-rise 3s ease-out forwards infinite;
+    pointer-events: none;
+  }
+</style>
+</head>
+
+<body class="antialiased">
+
+<!-- ══════════════ NAV ══════════════ -->
+<nav id="navbar" class="py-4 px-6 md:px-12">
+  <div class="max-w-7xl mx-auto flex items-center justify-between">
+    <div class="flex items-center gap-3">
+      <div class="w-8 h-8 rounded-full flex items-center justify-center" style="background:linear-gradient(135deg,#FF6B00,#FF2400);">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10 10-4.5 10-10"/><path d="M12 8c-1.5 2-2 3.5-1.5 5 .5 1.5 2 2.5 3.5 2.5"/><path d="M17 3c-.5 2.5-.5 4.5 1 6"/></svg>
+      </div>
+      <span class="font-display text-2xl tracking-widest fire-text">AGNISENA</span>
+    </div>
+    <div class="hidden md:flex items-center gap-8 font-mono text-xs tracking-widest text-gray-400">
+      <a href="#problem" class="hover:text-orange-400 transition-colors">PROBLEM</a>
+      <a href="#solution" class="hover:text-orange-400 transition-colors">SOLUTION</a>
+      <a href="#technology" class="hover:text-orange-400 transition-colors">TECH</a>
+      <a href="#market" class="hover:text-orange-400 transition-colors">MARKET</a>
+    </div>
+    <a href="#contact" class="btn-fire px-5 py-2 rounded font-mono text-xs tracking-widest text-white cursor-pointer hidden md:block">DEPLOY NOW</a>
+  </div>
+</nav>
+
+<!-- ══════════════ HERO ══════════════ -->
+<section class="hero-bg grid-bg min-h-screen flex flex-col justify-center items-center relative overflow-hidden pt-24 pb-16">
+  <!-- Ambient ember particles -->
+  <div id="embers"></div>
+
+  <!-- Background glow -->
+  <div class="absolute inset-0 pointer-events-none">
+    <div class="absolute bottom-0 left-1/2 -translate-x-1/2 w-[800px] h-[500px] rounded-full" style="background:radial-gradient(ellipse, rgba(255,80,0,0.18) 0%, transparent 70%); filter:blur(40px);"></div>
+  </div>
+
+  <div class="max-w-6xl mx-auto px-6 text-center relative z-10">
+
+    <!-- Badge -->
+    <div id="hero-badge" class="badge inline-flex items-center gap-2 px-4 py-1.5 rounded-full mb-8 reveal">
+      <span class="pulse-dot w-1.5 h-1.5 rounded-full bg-orange-500 inline-block"></span>
+      INDIA'S REAL-TIME FOREST FIRE DETECTION SYSTEM
+    </div>
+
+    <!-- Main headline -->
+    <h1 id="hero-h1" class="font-display text-[clamp(60px,12vw,130px)] leading-none tracking-wider mb-4 reveal" style="line-height:0.92;">
+      <span class="fire-text">SMELL.</span><br/>
+      <span style="color:#e0e0ee;">DETECT.</span><br/>
+      <span class="fire-text">PROTECT.</span>
+    </h1>
+
+    <p id="hero-sub" class="font-mono text-sm md:text-base text-gray-400 max-w-2xl mx-auto mt-8 mb-10 leading-relaxed reveal">
+      A biomimetic edge-AI sentinel that detects forest fires at ignition — before satellites see smoke, before cameras wake up. 90% energy-efficient. Deployed deep-forest.
+    </p>
+
+    <div id="hero-cta" class="flex flex-col sm:flex-row gap-4 justify-center items-center reveal">
+      <a href="#solution" class="btn-fire px-8 py-3.5 rounded font-mono text-sm tracking-widest text-white">EXPLORE THE SYSTEM</a>
+      <a href="#technology" class="btn-outline px-8 py-3.5 rounded font-mono text-sm tracking-widest">VIEW TECHNOLOGY</a>
+    </div>
+
+    <!-- Stats row -->
+    <div id="hero-stats" class="grid grid-cols-1 sm:grid-cols-3 gap-4 mt-20 reveal">
+      <div class="stat-card rounded-xl p-6">
+        <div class="font-display text-4xl fire-text" id="stat1">0</div>
+        <div class="font-mono text-xs text-gray-500 mt-1 tracking-wider">MINUTES TO FIRST ALERT</div>
+        <div class="text-gray-400 text-sm mt-1">vs. hours with satellites</div>
+      </div>
+      <div class="stat-card rounded-xl p-6">
+        <div class="font-display text-4xl fire-text" id="stat2">0%</div>
+        <div class="font-mono text-xs text-gray-500 mt-1 tracking-wider">ENERGY EFFICIENCY GAIN</div>
+        <div class="text-gray-400 text-sm mt-1">over 24/7 camera grids</div>
+      </div>
+      <div class="stat-card rounded-xl p-6">
+        <div class="font-display text-4xl fire-text">₹1.74L Cr</div>
+        <div class="font-mono text-xs text-gray-500 mt-1 tracking-wider">ANNUAL LOSS — INDIA</div>
+        <div class="text-gray-400 text-sm mt-1">Uttarakhand fires alone</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Scroll indicator -->
+  <div class="absolute bottom-8 left-1/2 -translate-x-1/2 scroll-indicator flex flex-col items-center gap-1">
+    <span class="font-mono text-xs text-gray-600 tracking-widest">SCROLL</span>
+    <svg width="12" height="16" viewBox="0 0 12 20" fill="none" stroke="rgba(255,107,0,0.5)" stroke-width="1.5"><path d="M6 0v18M1 13l5 5 5-5"/></svg>
+  </div>
+</section>
+
+<div class="divider"></div>
+
+<!-- ══════════════ PROBLEM ══════════════ -->
+<section id="problem" class="py-28 px-6">
+  <div class="max-w-7xl mx-auto">
+
+    <div class="reveal mb-4">
+      <span class="badge px-3 py-1 rounded-full font-mono text-xs tracking-widest">THE CRISIS</span>
+    </div>
+    <h2 class="font-display text-6xl md:text-8xl tracking-wider reveal mb-16" style="color:#e0e0ee;">THE <span class="fire-text">BLIND SPOT</span><br/>IN EVERY FOREST</h2>
+
+    <div class="grid md:grid-cols-2 gap-8 mb-20">
+      <div class="glass-card rounded-2xl p-8 reveal-left">
+        <div class="w-12 h-12 rounded-xl mb-6 flex items-center justify-center" style="background:rgba(255,36,0,0.15);border:1px solid rgba(255,36,0,0.3);">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#FF2400" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+        </div>
+        <h3 class="font-display text-3xl tracking-wider mb-4" style="color:#FF4422;">SATELLITE FAILURE</h3>
+        <p class="text-gray-400 leading-relaxed">High-latency orbits mean detection arrives hours after ignition. Smoke blinds optical sensors entirely — the very fire being monitored defeats the monitor.</p>
+        <div class="mt-6 font-mono text-xs text-gray-600 flex items-center gap-2">
+          <span class="w-2 h-2 rounded-full bg-red-500 inline-block"></span> LATENCY: 3–12 HOURS
+        </div>
+      </div>
+
+      <div class="glass-card rounded-2xl p-8 reveal-right">
+        <div class="w-12 h-12 rounded-xl mb-6 flex items-center justify-center" style="background:rgba(255,107,0,0.12);border:1px solid rgba(255,107,0,0.3);">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#FF6B00" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
+        </div>
+        <h3 class="font-display text-3xl tracking-wider mb-4" style="color:#FF8833;">CAMERA GRID DRAIN</h3>
+        <p class="text-gray-400 leading-relaxed">24/7 surveillance cameras consume extreme power in off-grid forests. False positive rates overwhelm human operators. Deep forest coverage is economically impossible.</p>
+        <div class="mt-6 font-mono text-xs text-gray-600 flex items-center gap-2">
+          <span class="w-2 h-2 rounded-full bg-orange-500 inline-block"></span> FALSE POSITIVE RATE: HIGH
+        </div>
+      </div>
+    </div>
+
+    <!-- Leaderboard data -->
+    <div class="reveal">
+      <p class="font-mono text-xs text-gray-600 tracking-widest mb-6">MOST FOREST FIRES BY COUNTRY — 1995–2023</p>
+      <div class="space-y-3" id="leaderboard">
+        <!-- JS fills this -->
+      </div>
+    </div>
+  </div>
+</section>
+
+<div class="divider"></div>
+
+<!-- ══════════════ SOLUTION ══════════════ -->
+<section id="solution" class="py-28 px-6 relative overflow-hidden">
+  <div class="absolute right-0 top-0 w-96 h-96 rounded-full pointer-events-none" style="background:radial-gradient(ellipse, rgba(255,80,0,0.09) 0%, transparent 70%); filter:blur(60px);"></div>
+
+  <div class="max-w-7xl mx-auto">
+    <div class="reveal mb-4">
+      <span class="badge px-3 py-1 rounded-full font-mono text-xs tracking-widest">THE SOLUTION</span>
+    </div>
+    <h2 class="font-display text-6xl md:text-8xl tracking-wider reveal mb-6" style="color:#e0e0ee;">SMELL<span class="fire-text">—</span>THEN<span class="fire-text">—</span>SEE</h2>
+    <p class="text-gray-400 max-w-2xl leading-relaxed reveal mb-20 text-lg">A biomimetic two-stage detection model. Low-power sensors always sniffing. High-power vision wakes only on confirmed anomaly. Zero wasted computation.</p>
+
+    <!-- Main 3-column concept -->
+    <div class="grid md:grid-cols-3 gap-6 mb-24">
+      <div class="glass-card rounded-2xl p-8 reveal-scale" style="transition-delay:0s">
+        <div class="font-display text-7xl fire-text mb-3">01</div>
+        <h3 class="font-display text-2xl tracking-wider mb-3" style="color:#e0e0ee;">SNIFF</h3>
+        <p class="text-gray-400 text-sm leading-relaxed">MQ-series gas sensors and flame detectors run at ultra-low power, continuously sampling air for CO, CO₂, smoke particulates, and heat anomalies — 24 hours a day.</p>
+        <div class="mt-6 flex flex-wrap gap-2">
+          <span class="tech-pill px-2.5 py-1 rounded-md">MQ-2</span>
+          <span class="tech-pill px-2.5 py-1 rounded-md">MQ-7</span>
+          <span class="tech-pill px-2.5 py-1 rounded-md">MQ-8</span>
+          <span class="tech-pill px-2.5 py-1 rounded-md">DHT11</span>
+          <span class="tech-pill px-2.5 py-1 rounded-md">FLAME SENSOR</span>
+        </div>
+      </div>
+
+      <div class="glass-card rounded-2xl p-8 reveal-scale" style="transition-delay:0.1s;">
+        <div class="font-display text-7xl fire-text mb-3">02</div>
+        <h3 class="font-display text-2xl tracking-wider mb-3" style="color:#e0e0ee;">CLASSIFY</h3>
+        <p class="text-gray-400 text-sm leading-relaxed">A neural network on the Arduino Uno classifies multi-sensor JSON data and generates a Random Forest Confidence Score. Above 0.5 threshold — camera wakes. Below — sleeps on.</p>
+        <div class="mt-6 flex flex-wrap gap-2">
+          <span class="tech-pill px-2.5 py-1 rounded-md">NEURAL NETWORK</span>
+          <span class="tech-pill px-2.5 py-1 rounded-md">ARDUINO UNO</span>
+          <span class="tech-pill px-2.5 py-1 rounded-md">JSON SERIAL</span>
+        </div>
+      </div>
+
+      <div class="glass-card rounded-2xl p-8 reveal-scale" style="transition-delay:0.2s;">
+        <div class="font-display text-7xl fire-text mb-3">03</div>
+        <h3 class="font-display text-2xl tracking-wider mb-3" style="color:#e0e0ee;">CONFIRM & ALERT</h3>
+        <p class="text-gray-400 text-sm leading-relaxed">Raspberry Pi 5 runs a CNN on the live video stream. Fire confirmed? SX1278 LoRa module fires a long-range signal to the base receiver — authorities alerted within minutes.</p>
+        <div class="mt-6 flex flex-wrap gap-2">
+          <span class="tech-pill px-2.5 py-1 rounded-md">FIRE CNN</span>
+          <span class="tech-pill px-2.5 py-1 rounded-md">RASPBERRY PI 5</span>
+          <span class="tech-pill px-2.5 py-1 rounded-md">SX1278 LoRa</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- How it works flow -->
+    <h3 class="font-display text-3xl tracking-wider mb-8 reveal" style="color:#e0e0ee;">SYSTEM FLOWCHART</h3>
+    <div class="space-y-3 reveal" id="flow-chart">
+      <!-- steps injected by JS -->
+    </div>
+  </div>
+</section>
+
+<div class="divider"></div>
+
+<!-- ══════════════ TECHNOLOGY ══════════════ -->
+<section id="technology" class="py-28 px-6" style="background:linear-gradient(180deg, var(--dark-base) 0%, rgba(13,8,0,0.6) 50%, var(--dark-base) 100%)">
+  <div class="max-w-7xl mx-auto">
+    <div class="reveal mb-4">
+      <span class="badge px-3 py-1 rounded-full font-mono text-xs tracking-widest">TECHNOLOGY STACK</span>
+    </div>
+    <h2 class="font-display text-6xl md:text-8xl tracking-wider reveal mb-16" style="color:#e0e0ee;">BUILT ON <span class="fire-text">EDGE AI</span></h2>
+
+    <div class="grid md:grid-cols-2 lg:grid-cols-4 gap-5">
+      <!-- Cards injected by JS -->
+    </div>
+  </div>
+</section>
+
+<div class="divider"></div>
+
+<!-- ══════════════ MARKET ══════════════ -->
+<section id="market" class="py-28 px-6">
+  <div class="max-w-7xl mx-auto">
+    <div class="reveal mb-4">
+      <span class="badge px-3 py-1 rounded-full font-mono text-xs tracking-widest">REAL WORLD IMPACT</span>
+    </div>
+    <h2 class="font-display text-6xl md:text-8xl tracking-wider reveal mb-6" style="color:#e0e0ee;">MARKET <span class="fire-text">DEPLOYMENT</span></h2>
+
+    <div class="grid md:grid-cols-2 gap-16 mt-20">
+
+      <!-- Business model -->
+      <div class="reveal-left">
+        <h3 class="font-display text-3xl tracking-wider mb-8 fire-text">BUSINESS MODEL</h3>
+        <div class="space-y-5">
+          <div class="glass-card rounded-xl p-6 flex gap-5">
+            <div class="w-10 h-10 flex-shrink-0 rounded-lg flex items-center justify-center" style="background:rgba(255,107,0,0.1);border:1px solid rgba(255,107,0,0.25);">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#FF6B00" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+            </div>
+            <div>
+              <div class="font-mono text-xs text-gray-500 tracking-widest mb-1">TARGET CUSTOMERS</div>
+              <p class="text-gray-300 text-sm">State Forest Departments · Wildlife Sanctuaries · Private Timber &amp; Tea Plantations</p>
+            </div>
+          </div>
+          <div class="glass-card rounded-xl p-6 flex gap-5">
+            <div class="w-10 h-10 flex-shrink-0 rounded-lg flex items-center justify-center" style="background:rgba(255,107,0,0.1);border:1px solid rgba(255,107,0,0.25);">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#FF6B00" stroke-width="2"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
+            </div>
+            <div>
+              <div class="font-mono text-xs text-gray-500 tracking-widest mb-1">REVENUE STREAMS</div>
+              <p class="text-gray-300 text-sm">Direct hardware sales (B2G/B2B) + Annual Maintenance Contracts (AMC) for system health monitoring &amp; battery replacement.</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Deployment phases -->
+        <h3 class="font-display text-3xl tracking-wider mt-12 mb-8" style="color:#e0e0ee;">DEPLOYMENT <span class="fire-text">PHASES</span></h3>
+        <div class="flex gap-6">
+          <div class="flex flex-col items-center">
+            <div class="phase-dot"></div>
+            <div class="phase-line"></div>
+            <div class="phase-dot"></div>
+            <div class="phase-line"></div>
+            <div class="phase-dot" style="background:rgba(255,107,0,0.4);box-shadow:0 0 8px rgba(255,107,0,0.3);"></div>
+          </div>
+          <div class="space-y-8 flex-1">
+            <div>
+              <div class="font-mono text-xs text-orange-500 tracking-widest mb-1">PHASE 01 — PILOT</div>
+              <p class="text-gray-300 text-sm">5-node deployment in a designated high-risk forest zone for real-world validation.</p>
+            </div>
+            <div>
+              <div class="font-mono text-xs text-orange-500 tracking-widest mb-1">PHASE 02 — ADAPTATION & SCALE</div>
+              <p class="text-gray-300 text-sm">Strategic node density mapping with ecosystem-specific sensor calibration per region.</p>
+            </div>
+            <div>
+              <div class="font-mono text-xs text-gray-600 tracking-widest mb-1">PHASE 03 — COMMERCIAL</div>
+              <p class="text-gray-500 text-sm">Custom PCBs. Miniaturized plug-and-play hardware. Mass deployment ready.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Cost comparison -->
+      <div class="reveal-right">
+        <h3 class="font-display text-3xl tracking-wider mb-8 fire-text">COST COMPARISON</h3>
+        <div class="space-y-4" id="cost-bars">
+          <!-- filled by JS -->
+        </div>
+        <div class="mt-10 glass-card rounded-xl p-6" style="border-color:rgba(255,107,0,0.35);">
+          <div class="flex items-center gap-3 mb-3">
+            <div class="w-2 h-2 rounded-full bg-orange-500 pulse-dot"></div>
+            <span class="font-mono text-xs text-orange-400 tracking-widest">OUR MODEL — EDGE AI + LoRa</span>
+          </div>
+          <div class="font-display text-5xl fire-text">₹16,000</div>
+          <div class="text-gray-400 text-sm mt-2">Per node — vs ₹50,00,000 satellite infrastructure. <span class="text-orange-400 font-semibold">312× cheaper.</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<div class="divider"></div>
+
+<!-- ══════════════ CTA ══════════════ -->
+<section id="contact" class="py-32 px-6 relative overflow-hidden">
+  <div class="absolute inset-0 pointer-events-none">
+    <div class="absolute bottom-0 left-1/2 -translate-x-1/2 w-[900px] h-[400px] rounded-full" style="background:radial-gradient(ellipse, rgba(255,60,0,0.15) 0%, transparent 70%); filter:blur(50px);"></div>
+  </div>
+  <div class="max-w-3xl mx-auto text-center relative z-10 reveal-scale">
+    <span class="badge px-3 py-1 rounded-full font-mono text-xs tracking-widest mb-8 inline-block">JOIN THE MISSION</span>
+    <h2 class="font-display text-6xl md:text-8xl tracking-wider mb-6" style="color:#e0e0ee;">STOP THE NEXT<br/><span class="fire-text">INFERNO.</span></h2>
+    <p class="text-gray-400 leading-relaxed mb-10 text-lg">Partner with AgniSena to deploy real-time forest fire detection across India's most vulnerable zones. Every minute counts. Every node saves lives.</p>
+    <div class="flex flex-col sm:flex-row gap-4 justify-center">
+      <a href="mailto:contact@agnisena.in" class="btn-fire px-10 py-4 rounded font-mono text-sm tracking-widest text-white">CONTACT THE TEAM</a>
+      <a href="#solution" class="btn-outline px-10 py-4 rounded font-mono text-sm tracking-widest">VIEW DEMO</a>
+    </div>
+    <div class="mt-16 grid grid-cols-3 gap-6">
+      <div class="glass-card rounded-xl p-5 text-center">
+        <div class="font-display text-2xl fire-text mb-1">IEM</div>
+        <div class="font-mono text-xs text-gray-600">Institute of Engineering &amp; Management</div>
+      </div>
+      <div class="glass-card rounded-xl p-5 text-center">
+        <div class="font-display text-2xl fire-text mb-1">INDIA AI</div>
+        <div class="font-mono text-xs text-gray-600">Powered by IndiaAI Mission</div>
+      </div>
+      <div class="glass-card rounded-xl p-5 text-center">
+        <div class="font-display text-2xl fire-text mb-1">NIELIT</div>
+        <div class="font-mono text-xs text-gray-600">National Institute of Electronics &amp; IT</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ══════════════ FOOTER ══════════════ -->
+<footer class="border-t py-8 px-6" style="border-color:rgba(255,107,0,0.1);">
+  <div class="max-w-7xl mx-auto flex flex-col md:flex-row items-center justify-between gap-4">
+    <span class="font-display text-xl tracking-widest fire-text">AGNISENA</span>
+    <span class="font-mono text-xs text-gray-700">© 2025 AgniSena. Built with edge intelligence. Protecting India's forests.</span>
+    <div class="flex gap-4 font-mono text-xs text-gray-600">
+      <a href="#problem" class="hover:text-orange-500 transition-colors">PROBLEM</a>
+      <a href="#solution" class="hover:text-orange-500 transition-colors">SOLUTION</a>
+      <a href="#market" class="hover:text-orange-500 transition-colors">MARKET</a>
+    </div>
+  </div>
+</footer>
+
+<script>
+  gsap.registerPlugin(ScrollTrigger);
+
+  // ── EMBER PARTICLES ──
+  const emberContainer = document.getElementById('embers');
+  function spawnEmber() {
+    const e = document.createElement('div');
+    e.className = 'ember';
+    const x = Math.random() * 100;
+    e.style.left = x + '%';
+    e.style.bottom = (Math.random() * 15) + '%';
+    e.style.animationDuration = (2 + Math.random() * 3) + 's';
+    e.style.animationDelay = (Math.random() * 2) + 's';
+    e.style.opacity = Math.random() * 0.8 + 0.2;
+    e.style.width = e.style.height = (2 + Math.random() * 4) + 'px';
+    emberContainer.appendChild(e);
+    setTimeout(() => e.remove(), 5000);
+  }
+  setInterval(spawnEmber, 300);
+
+  // ── NAV SCROLL ──
+  ScrollTrigger.create({
+    trigger: 'body',
+    start: 'top -80px',
+    onEnter: () => document.getElementById('navbar').style.boxShadow = '0 4px 30px rgba(255,80,0,0.1)',
+    onLeaveBack: () => document.getElementById('navbar').style.boxShadow = 'none'
+  });
+
+  // ── HERO REVEAL ──
+  const tl = gsap.timeline({ defaults: { ease: 'power3.out' } });
+  tl.to('#hero-badge', { opacity: 1, y: 0, duration: 0.7, delay: 0.3 })
+    .to('#hero-h1', { opacity: 1, y: 0, duration: 0.9 }, '-=0.4')
+    .to('#hero-sub', { opacity: 1, y: 0, duration: 0.7 }, '-=0.5')
+    .to('#hero-cta', { opacity: 1, y: 0, duration: 0.7 }, '-=0.4')
+    .to('#hero-stats', { opacity: 1, y: 0, duration: 0.7 }, '-=0.3');
+
+  // ── COUNTER ANIMATION ──
+  function animateCounter(el, target, suffix='', decimals=0) {
+    let start = 0;
+    const step = target / 60;
+    const interval = setInterval(() => {
+      start += step;
+      if (start >= target) { start = target; clearInterval(interval); }
+      el.textContent = (decimals ? start.toFixed(decimals) : Math.floor(start)) + suffix;
+    }, 16);
+  }
+
+  ScrollTrigger.create({
+    trigger: '#hero-stats',
+    start: 'top 90%',
+    once: true,
+    onEnter: () => {
+      animateCounter(document.getElementById('stat1'), 3, ' MIN');
+      animateCounter(document.getElementById('stat2'), 90, '%');
+    }
+  });
+
+  // ── SCROLL REVEALS ──
+  gsap.utils.toArray('.reveal').forEach(el => {
+    gsap.to(el, {
+      opacity: 1, y: 0, duration: 0.8, ease: 'power3.out',
+      scrollTrigger: { trigger: el, start: 'top 88%', once: true }
+    });
+  });
+  gsap.utils.toArray('.reveal-left').forEach(el => {
+    gsap.to(el, {
+      opacity: 1, x: 0, duration: 0.8, ease: 'power3.out',
+      scrollTrigger: { trigger: el, start: 'top 88%', once: true }
+    });
+  });
+  gsap.utils.toArray('.reveal-right').forEach(el => {
+    gsap.to(el, {
+      opacity: 1, x: 0, duration: 0.8, ease: 'power3.out',
+      scrollTrigger: { trigger: el, start: 'top 88%', once: true }
+    });
+  });
+  gsap.utils.toArray('.reveal-scale').forEach(el => {
+    gsap.to(el, {
+      opacity: 1, scale: 1, duration: 0.8, ease: 'power3.out',
+      scrollTrigger: { trigger: el, start: 'top 88%', once: true }
+    });
+  });
+
+  // ── LEADERBOARD BARS ──
+  const countries = [
+    { flag: '🇮🇳', name: 'India', ha: 1267872, pct: 100 },
+    { flag: '🇷🇺', name: 'Russia', ha: 1047279, pct: 82.7 },
+    { flag: '🇨🇦', name: 'Canada', ha: 712205, pct: 56.2 },
+    { flag: '🇺🇸', name: 'United States', ha: 650835, pct: 51.3 },
+    { flag: '🇹🇿', name: 'Tanzania', ha: 432601, pct: 34.1 },
+    { flag: '🇲🇲', name: 'Myanmar', ha: 431119, pct: 34.0 },
+  ];
+  const lb = document.getElementById('leaderboard');
+  countries.forEach((c, i) => {
+    const row = document.createElement('div');
+    row.className = 'flex items-center gap-4';
+    row.innerHTML = `
+      <div class="font-mono text-xs text-gray-500 w-4">${i+1}</div>
+      <div class="text-lg w-6">${c.flag}</div>
+      <div class="font-mono text-xs text-gray-300 w-28">${c.name}</div>
+      <div class="flex-1 h-1.5 rounded-full" style="background:rgba(255,255,255,0.06);">
+        <div class="h-full rounded-full bar-fill" data-pct="${c.pct}" style="width:0%;background:${i===0?'linear-gradient(90deg,#FF2400,#FF6B00)':'rgba(255,107,0,0.4)'}"></div>
+      </div>
+      <div class="font-mono text-xs text-gray-500 text-right w-28">${c.ha.toLocaleString()} ha</div>
+    `;
+    lb.appendChild(row);
+  });
+
+  ScrollTrigger.create({
+    trigger: '#leaderboard',
+    start: 'top 85%',
+    once: true,
+    onEnter: () => {
+      document.querySelectorAll('.bar-fill').forEach(b => {
+        const pct = b.dataset.pct;
+        setTimeout(() => { b.style.transition = 'width 1s ease'; b.style.width = pct + '%'; }, 100);
+      });
+    }
+  });
+
+  // ── FLOW CHART STEPS ──
+  const steps = [
+    { num: '01', label: 'SENSORS ACTIVE', desc: 'MQ-series gas sensors + DHT11 continuously sample air. Arduino Uno reads and serializes sensor data as JSON.', color: '#FF6B00' },
+    { num: '02', label: 'NEURAL CLASSIFICATION', desc: 'Neural network on Arduino scores the sensor data. Random Forest Confidence Score generated. Threshold check: > 0.5?', color: '#FF5500' },
+    { num: '03', label: 'CAMERA WAKE', desc: 'If confidence > 0.5, Raspberry Pi 5 activates the web camera. Preprocessed image stream fed into Fire CNN.', color: '#FF4000' },
+    { num: '04', label: 'CNN VISUAL CONFIRMATION', desc: 'CNN analyzes frames for fire signatures. No fire detected → camera off, back to step 1. Fire confirmed → proceed.', color: '#FF2400' },
+    { num: '05', label: 'LoRa ALERT TRANSMISSION', desc: 'SX1278 LoRa module broadcasts fire alert over long-range RF. Base station receiver alerts forest authorities immediately.', color: '#FF1000' },
+  ];
+  const fc = document.getElementById('flow-chart');
+  steps.forEach((s,i) => {
+    const div = document.createElement('div');
+    div.className = 'flow-step rounded-xl p-5 flex gap-6 items-start';
+    div.style.opacity = '0';
+    div.style.transform = 'translateX(-20px)';
+    div.innerHTML = `
+      <div class="font-display text-4xl flex-shrink-0" style="color:${s.color}">${s.num}</div>
+      <div>
+        <div class="font-mono text-xs tracking-widest mb-2" style="color:${s.color}">${s.label}</div>
+        <p class="text-gray-400 text-sm leading-relaxed">${s.desc}</p>
+      </div>
+    `;
+    fc.appendChild(div);
+    ScrollTrigger.create({
+      trigger: div,
+      start: 'top 88%',
+      once: true,
+      onEnter: () => {
+        gsap.to(div, { opacity: 1, x: 0, duration: 0.5, delay: i * 0.08, ease: 'power2.out' });
+      }
+    });
+  });
+
+  // ── TECH CARDS ──
+  const techs = [
+    { icon: '🧠', title: 'Neural Network', sub: 'Sensor Classification', desc: 'Multi-layer perceptron trained on smoke/heat pattern data classifies sensor readings into fire/no-fire with confidence scoring.' },
+    { icon: '👁', title: 'Fire CNN', sub: 'Visual Confirmation', desc: 'Convolutional neural network trained on fire image datasets validates visual presence before any alert is triggered.' },
+    { icon: '⚡', title: 'Edge Computing', sub: 'Arduino + Raspberry Pi 5', desc: 'Full stack runs offline on embedded hardware — no cloud dependency, no latency, fully autonomous in deep-forest environments.' },
+    { icon: '📡', title: 'LoRa + Bluetooth', sub: 'Long Range Comms', desc: 'SX1278 LoRa module provides 5–15 km range in open terrain. Bluetooth provides local mobile alerting for patrollers.' },
+  ];
+  const techGrid = document.querySelector('#technology .grid');
+  techs.forEach((t, i) => {
+    const card = document.createElement('div');
+    card.className = 'glass-card rounded-2xl p-7 reveal-scale';
+    card.style.transitionDelay = `${i * 0.08}s`;
+    card.style.opacity = '0';
+    card.style.transform = 'scale(0.88)';
+    card.innerHTML = `
+      <div class="text-4xl mb-5">${t.icon}</div>
+      <div class="font-display text-2xl tracking-wider mb-1" style="color:#e0e0ee;">${t.title}</div>
+      <div class="font-mono text-xs text-orange-500 tracking-widest mb-4">${t.sub}</div>
+      <p class="text-gray-500 text-sm leading-relaxed">${t.desc}</p>
+    `;
+    techGrid.appendChild(card);
+    ScrollTrigger.create({
+      trigger: card,
+      start: 'top 90%',
+      once: true,
+      onEnter: () => gsap.to(card, { opacity: 1, scale: 1, duration: 0.6, delay: i * 0.08, ease: 'back.out(1.2)' })
+    });
+  });
+
+  // ── COST BARS ──
+  const costs = [
+    { label: 'Satellite Systems', cost: 5000000, display: '₹50,00,000', pct: 100, ours: false },
+    { label: 'Drones/UAVs', cost: 200000, display: '₹2,00,000', pct: 4, ours: false },
+    { label: 'Manual Watchtowers', cost: 150000, display: '₹1,50,000', pct: 3, ours: false },
+    { label: 'Thermal Camera Systems', cost: 80000, display: '₹80,000', pct: 1.6, ours: false },
+    { label: 'Commercial WSN', cost: 16000, display: '₹16,000', pct: 0.32, ours: false },
+    { label: 'Our Model (Edge-AI + LoRa)', cost: 16000, display: '₹16,000', pct: 0.32, ours: true },
+  ];
+  const cb = document.getElementById('cost-bars');
+  costs.forEach(c => {
+    const row = document.createElement('div');
+    row.className = 'space-y-1.5';
+    row.innerHTML = `
+      <div class="flex justify-between items-center">
+        <span class="font-mono text-xs ${c.ours ? 'text-orange-400' : 'text-gray-500'}">${c.label}</span>
+        <span class="font-mono text-xs ${c.ours ? 'text-orange-400 font-semibold' : 'text-gray-600'}">${c.display}</span>
+      </div>
+      <div class="w-full h-1.5 rounded-full" style="background:rgba(255,255,255,0.05);">
+        <div class="h-full rounded-full cost-bar" data-pct="${Math.max(c.pct, 0.5)}" style="width:0%;background:${c.ours ? 'linear-gradient(90deg,#FF6B00,#FF2400)' : 'rgba(255,255,255,0.15)'}"></div>
+      </div>
+    `;
+    cb.appendChild(row);
+  });
+
+  ScrollTrigger.create({
+    trigger: '#cost-bars',
+    start: 'top 85%',
+    once: true,
+    onEnter: () => {
+      document.querySelectorAll('.cost-bar').forEach(b => {
+        const pct = parseFloat(b.dataset.pct);
+        setTimeout(() => { b.style.transition = 'width 1.2s cubic-bezier(0.16,1,0.3,1)'; b.style.width = pct + '%'; }, 150);
+      });
+    }
+  });
+
+  // ── RE-TRIGGER reveal-scale items added dynamically ──
+  ScrollTrigger.refresh();
+</script>
+</body>
+</html>
